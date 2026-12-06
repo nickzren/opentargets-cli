@@ -24,7 +24,7 @@ Use the commands in this skill directly. Run `ot describe <command>` only when y
 
 ### 2. Capture provenance when reporting data
 
-Before the first answer that reports Open Targets data, run `ot meta` once per session for the data release and API version, and reuse it.
+Every `ot` response carries the data release and API version in `meta.data_version` and `meta.api_version`. If you need them before any other call, run `ot meta --no-downloads` once per session and reuse it. Without the flag, `ot meta` also returns the downloads catalogue, about 380 KB.
 
 ### 3. Resolve names to IDs before entity-specific queries
 

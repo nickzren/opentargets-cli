@@ -673,7 +673,7 @@ def handle_meta(client: OpenTargetsClient, args: argparse.Namespace) -> dict[str
         "data_version_parts": data_version_parts,
     }
     if not args.no_downloads:
-        data["downloads"] = meta.get("downloads")
+        data["downloads"] = client.fetch_downloads()
     return build_success_envelope(
         client=client,
         command="meta",
