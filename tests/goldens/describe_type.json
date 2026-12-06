@@ -2,7 +2,7 @@
   "status": "ok",
   "meta": {
     "tool": "ot",
-    "endpoint": "https://api.platform.opentargets.org/api/v4/graphql",
+    "endpoint": "https://api.platform.opentargets.org/graphql",
     "queried_at_utc": "2000-01-01T00:00:00Z",
     "template": "describe"
   },
@@ -59,7 +59,7 @@
     ],
     "examples": [
       "ot type Target",
-      "ot type AssociatedDisease --with-dependencies"
+      "ot type DiseaseAssociation --with-dependencies"
     ],
     "notes": []
   }

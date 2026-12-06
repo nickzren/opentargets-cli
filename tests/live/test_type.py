@@ -15,10 +15,10 @@ def test_type_target_returns_ok(cli):
 
 
 def test_type_with_dependencies_contains_referenced_types(cli):
-    exit_code, envelope = cli(["type", "AssociatedDisease", "--with-dependencies"])
+    exit_code, envelope = cli(["type", "DiseaseAssociation", "--with-dependencies"])
     assert exit_code == 0
     schema_text = envelope["data"]["schema_text"]
-    assert "type AssociatedDisease" in schema_text
+    assert "type DiseaseAssociation" in schema_text
     assert "type Disease" in schema_text
 
 

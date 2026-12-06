@@ -1,6 +1,6 @@
 ---
 name: opentargets-cli
-version: 0.1.0
+version: 0.2.0
 description: Use for read-only Open Targets Platform questions when the local `ot` CLI is available - ID resolution, schema inspection, and custom GraphQL queries. Not for write operations or non-Open-Targets tasks.
 ---
 
@@ -62,7 +62,7 @@ Use:
 ```bash
 ot schema --list-categories
 ot schema --category targets --category associations
-ot type AssociatedDisease
+ot type DiseaseAssociation
 ot type Target --with-dependencies
 ```
 
@@ -89,6 +89,8 @@ ot gql --query-file query.graphql --variables-list vars.ndjson --key-field ensem
 ```
 
 Use `stdin` when it is cleaner than inline quoting.
+
+Lists are paged. Pass `page: {index: 0, size: N}` (the default size is 10) and read `{count, rows}`. `count` is the total, so check it before concluding that something is absent.
 
 Use `--variables-list` for repeated execution of the same query with different variables. Each `vars.ndjson` line must be one variables object. Batch execution is serial and continues on per-row errors by default; inspect each row's `status` before summarizing.
 
@@ -118,9 +120,9 @@ Pattern:
 - resolve the target or disease first
 - query `associatedDiseases(...)` or `associatedTargets(...)`
 - always include a `page` argument
-- if you want association-score sorting, use `orderByScore: "score"`
-- the `orderByScore` value is a field name, not a sort direction; descending is implicit
-- do not use `orderByScore: "desc"`
+- rows come back sorted by association score, highest first
+- to state the sort explicitly, use `sort: {key: "score", direction: DESCENDING}`
+- do not use `orderByScore`; the API no longer has it
 
 ### Disease -> drug questions
 
@@ -129,10 +131,9 @@ Use this pattern for questions like:
 
 Pattern:
 - resolve the disease first
-- query `drugAndClinicalCandidates`
-- treat the field as an unpaged full rowset
-- keep the user-facing preview small and say you are showing the first `N` rows after retrieval
-- do not imply server-side paging or ranking unless you explicitly applied one client-side
+- query `drugAndClinicalCandidates` with a small `page`
+- rows come back sorted by highest clinical stage first, and `count` is the total
+- keep the user-facing preview small and say you are showing `N` of `count` rows
 
 ### Evidence questions
 
@@ -143,7 +144,8 @@ Use this pattern for questions like:
 Pattern:
 - resolve both entities first
 - if either entity is ambiguous, stop and show candidate IDs plus descriptions for user selection
-- query `evidences(...)` with a small `size`
+- query `evidences(...)` with a small `page`
+- `datasourceIds` takes `Datasource` enum values; declare a variable for it as `[Datasource!]`
 - if the user asked for genetics, causality, or human evidence, pre-filter with curated `datasourceIds` and exclude `europepmc` by default
 - only include `europepmc` when the user explicitly asks for literature
 - for cancer examples, `intogen`, `cancer_gene_census`, and `cancer_biomarkers` are a good starting set when they fit the question
