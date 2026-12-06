@@ -42,7 +42,7 @@ def test_eval_brca1_associated_diseases_uses_resolve_schema_gql(cli):
             (
                 'query Q($ensemblId: String!) { '
                 'target(ensemblId: $ensemblId) { '
-                'associatedDiseases(page: {index: 0, size: 5}, orderByScore: "score") { '
+                'associatedDiseases(page: {index: 0, size: 5}) { '
                 "count rows { disease { id name } score } "
                 "} } }"
             ),
@@ -58,11 +58,11 @@ def test_eval_brca1_associated_diseases_uses_resolve_schema_gql(cli):
 def test_eval_rheumatoid_arthritis_drugs_uses_resolve_schema_gql(cli):
     resolve = run_ok(cli, ["resolve", "rheumatoid arthritis", "--entity", "disease", "--limit", "5"])
     disease_id = first_candidate_id(resolve)
-    assert disease_id == "EFO_0000685"
+    assert disease_id == "MONDO_0008383"
 
     schema = run_ok(cli, ["schema", "--category", "diseases", "--category", "drugs"])
     assert "drugAndClinicalCandidates" in schema["data"]["schema_text"]
-    assert "ClinicalIndicationFromDisease" in schema["data"]["schema_text"]
+    assert "type ClinicalIndication " in schema["data"]["schema_text"]
 
     gql = run_ok(
         cli,
@@ -72,7 +72,7 @@ def test_eval_rheumatoid_arthritis_drugs_uses_resolve_schema_gql(cli):
             (
                 "query Q($efoId: String!) { "
                 "disease(efoId: $efoId) { "
-                "id name drugAndClinicalCandidates { count } "
+                "id name drugAndClinicalCandidates(page: {index: 0, size: 5}) { count rows { maxClinicalStage drug { id name } } } "
                 "} }"
             ),
             "--variables",
@@ -80,7 +80,7 @@ def test_eval_rheumatoid_arthritis_drugs_uses_resolve_schema_gql(cli):
         ],
     )
     candidates = gql["data"]["graphql_data"]["disease"]["drugAndClinicalCandidates"]
-    assert candidates["count"] > 0
+    assert candidates["count"] > len(candidates["rows"]) == 5
 
 
 def test_eval_egfr_lung_adenocarcinoma_resolves_both_and_halts_on_ambiguity(cli):
@@ -93,14 +93,14 @@ def test_eval_egfr_lung_adenocarcinoma_resolves_both_and_halts_on_ambiguity(cli)
     assert disease["request"]["command"] == "resolve"
     candidates = disease["data"]["candidates"]
     ids = {candidate["id"] for candidate in candidates}
-    assert {"EFO_0000571", "EFO_0005288"} <= ids
+    assert {"MONDO_0005061", "EFO_0005288"} <= ids
     assert all(candidate["description"] for candidate in candidates)
 
 
 def test_eval_associated_disease_type_uses_type(cli):
-    envelope = run_ok(cli, ["type", "AssociatedDisease"])
-    assert envelope["data"]["requested_type"] == "AssociatedDisease"
-    assert "type AssociatedDisease" in envelope["data"]["schema_text"]
+    envelope = run_ok(cli, ["type", "DiseaseAssociation"])
+    assert envelope["data"]["requested_type"] == "DiseaseAssociation"
+    assert "type DiseaseAssociation" in envelope["data"]["schema_text"]
 
 
 def test_eval_schema_categories_uses_schema_list_categories(cli):

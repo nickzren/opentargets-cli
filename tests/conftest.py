@@ -14,13 +14,12 @@ from opentargets_cli import cli as cli_module
 GOLDENS_DIR = Path(__file__).parent / "goldens"
 
 STUB_META = {
-    "name": "Open Targets GraphQL & REST API Beta",
-    "product": "platform",
-    "dataPrefix": "stub-prefix",
-    "enableDataReleasePrefix": True,
+    "name": "Open Targets platform API 99.99.0",
+    "product": "PLATFORM",
+    "dataNamespace": "stub-namespace",
     "downloads": "stubbed-downloads",
-    "apiVersion": {"x": "99", "y": "99", "z": "0", "suffix": None},
-    "dataVersion": {"year": "9999", "month": "99", "iteration": None},
+    "apiVersion": {"year": "99", "month": "99", "revision": "0"},
+    "dataVersion": {"year": "9999", "month": "99", "revision": ""},
 }
 
 STUB_TIMESTAMP = "2000-01-01T00:00:00Z"

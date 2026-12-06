@@ -5,7 +5,7 @@ import pytest
 pytestmark = [pytest.mark.live, pytest.mark.skill]
 
 
-def test_association_pattern_uses_order_by_score_field_name(cli):
+def test_association_pattern_sorts_by_score_descending(cli):
     exit_code, envelope = cli(
         [
             "gql",
@@ -13,7 +13,7 @@ def test_association_pattern_uses_order_by_score_field_name(cli):
             (
                 'query Q($efoId: String!) { '
                 'disease(efoId: $efoId) { '
-                'associatedTargets(page: {index: 0, size: 10}, orderByScore: "score") { '
+                'associatedTargets(page: {index: 0, size: 10}, sort: {key: "score", direction: DESCENDING}) { '
                 "count rows { target { approvedSymbol id } score } "
                 "} } }"
             ),
@@ -35,7 +35,7 @@ def test_skill_pattern_keeps_lung_adenocarcinoma_ambiguous(cli):
     assert envelope["status"] == "ambiguous"
     candidates = envelope["data"]["candidates"]
     ids = {candidate["id"] for candidate in candidates}
-    assert "EFO_0000571" in ids
+    assert "MONDO_0005061" in ids
     assert "EFO_0005288" in ids
     for candidate in candidates:
         assert candidate["description"], f"missing description for ambiguous candidate: {candidate}"
@@ -47,15 +47,15 @@ def test_evidence_pattern_can_filter_out_literature_dominance(cli):
             "gql",
             "--query",
             (
-                "query Q($ensemblId: String!, $efoId: String!, $datasourceIds: [String!]) { "
+                "query Q($ensemblId: String!, $efoId: String!, $datasourceIds: [Datasource!]) { "
                 "target(ensemblId: $ensemblId) { "
-                "evidences(efoIds: [$efoId], datasourceIds: $datasourceIds, size: 20) { "
+                "evidences(efoIds: [$efoId], datasourceIds: $datasourceIds, page: {index: 0, size: 20}) { "
                 "count rows { datasourceId datatypeId score literature } "
                 "} } }"
             ),
             "--variables",
             (
-                '{"ensemblId":"ENSG00000146648","efoId":"EFO_0000571",'
+                '{"ensemblId":"ENSG00000146648","efoId":"MONDO_0005061",'
                 '"datasourceIds":["intogen","cancer_gene_census","cancer_biomarkers"]}'
             ),
         ]

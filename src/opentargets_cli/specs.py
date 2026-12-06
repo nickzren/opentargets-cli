@@ -255,7 +255,7 @@ COMMAND_SPECS: dict[str, CommandSpec] = {
                 enum=["sdl", "json"],
             ),
         ),
-        examples=("ot type Target", "ot type AssociatedDisease --with-dependencies"),
+        examples=("ot type Target", "ot type DiseaseAssociation --with-dependencies"),
     ),
     "gql": CommandSpec(
         name="gql",

@@ -18,6 +18,7 @@ from opentargets_cli.config import (
     AMBIGUITY_MARGIN,
     AMBIGUITY_THRESHOLD,
     CATEGORY_SPECS,
+    CREDIBLE_SET_ID_PATTERN,
     DISEASE_ID_PATTERN,
     DRUG_ID_PATTERN,
     ENTITY_TYPES,
@@ -28,12 +29,12 @@ from opentargets_cli.config import (
     default_timeout,
     default_user_agent,
 )
-from opentargets_cli.graphql_api import CLIError, OpenTargetsClient
+from opentargets_cli.graphql_api import CLIError, OpenTargetsClient, response_data
 from opentargets_cli.schema_tools import build_category_slice, build_full_schema, build_type_view, suggest_types
 from opentargets_cli.specs import COMMAND_SPECS, describe_payload, tools_payload
 
 MAP_IDS_QUERY = """
-query ResolveMapIds($terms: [String!]!, $entityNames: [String!]) {
+query ResolveMapIds($terms: [String!]!, $entityNames: [EntityType!]) {
   mapIds(queryTerms: $terms, entityNames: $entityNames) {
     total
     mappings {
@@ -52,7 +53,7 @@ query ResolveMapIds($terms: [String!]!, $entityNames: [String!]) {
 """.strip()
 
 SEARCH_QUERY = """
-query ResolveSearch($queryString: String!, $entityNames: [String!], $page: Pagination) {
+query ResolveSearch($queryString: String!, $entityNames: [EntityType!], $page: Page!) {
   search(queryString: $queryString, entityNames: $entityNames, page: $page) {
     total
     hits {
@@ -120,7 +121,7 @@ DIRECT_ID_QUERIES: dict[str, DirectIdQuery] = {
         query="""
         query ValidateVariant($id: String!) {
           variant(variantId: $id) {
-            id
+            id: variantId
             variantDescription
             hgvsId
           }
@@ -133,13 +134,27 @@ DIRECT_ID_QUERIES: dict[str, DirectIdQuery] = {
         query="""
         query ValidateStudy($id: String!) {
           study(studyId: $id) {
-            studyId
-            traitReported
+            id
+            traitFromSource
           }
         }
         """.strip(),
         field_name="study",
-        id_key="studyId",
+        id_key="id",
+    ),
+    "credible_set": DirectIdQuery(
+        query="""
+        query ValidateCredibleSet($id: String!) {
+          credibleSet(credibleSetId: $id) {
+            credibleSetId
+            studyId
+            studyType
+            leadVariantId
+          }
+        }
+        """.strip(),
+        field_name="credibleSet",
+        id_key="credibleSetId",
     ),
 }
 
@@ -149,6 +164,7 @@ DIRECT_ID_PATTERNS = (
     ("variant", VARIANT_ID_PATTERN),
     ("study", STUDY_ID_PATTERN),
     ("disease", DISEASE_ID_PATTERN),
+    ("credible_set", CREDIBLE_SET_ID_PATTERN),
 )
 
 
@@ -161,21 +177,14 @@ def compact_dict(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def version_string(parts: dict[str, Any]) -> str:
-    base = ".".join(str(parts[key]) for key in ("x", "y", "z"))
-    suffix = parts.get("suffix")
-    return f"{base}-{suffix}" if suffix else base
-
-
-def data_version_string(parts: dict[str, Any]) -> str:
-    base = ".".join(str(parts[key]) for key in ("year", "month"))
-    iteration = parts.get("iteration")
-    return f"{base}.{iteration}" if iteration else base
+    """Join year, month and revision; a data release has no revision until it is reissued."""
+    return ".".join(str(parts[key]) for key in ("year", "month", "revision") if parts.get(key))
 
 
 def version_pair(meta: dict[str, Any]) -> dict[str, str]:
     return {
         "api_version": version_string(meta["apiVersion"]),
-        "data_version": data_version_string(meta["dataVersion"]),
+        "data_version": version_string(meta["dataVersion"]),
     }
 
 
@@ -422,10 +431,6 @@ def render_text(envelope: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def normalize_entity(entity: str) -> str:
-    return "credibleSet" if entity == "credible_set" else entity
-
-
 def parse_json_object(text: str, *, invalid_message: str, object_message: str) -> dict[str, Any]:
     try:
         parsed = json.loads(text)
@@ -555,12 +560,24 @@ def candidate_from_direct_hit(entity: str, record: dict[str, Any]) -> dict[str, 
         }
     if entity == "study":
         return {
-            "id": record["studyId"],
-            "name": record["studyId"],
+            "id": record["id"],
+            "name": record["id"],
             "entity": entity,
             "category": ["study"],
             "score": 1.0,
-            "description": record.get("traitReported"),
+            "description": record.get("traitFromSource"),
+        }
+    if entity == "credible_set":
+        return {
+            "id": record["credibleSetId"],
+            "name": record["credibleSetId"],
+            "entity": entity,
+            "category": ["credible_set"],
+            "score": 1.0,
+            "description": (
+                f"{record['studyType']} credible set of study {record['studyId']}, "
+                f"lead variant {record['leadVariantId']}"
+            ),
         }
     description = record.get("description") or record.get("variantDescription") or record.get("maximumClinicalStage")
     return {
@@ -577,7 +594,7 @@ def normalize_hit(hit: dict[str, Any], score: float) -> dict[str, Any]:
     return {
         "id": hit["id"],
         "name": hit["name"],
-        "entity": "credible_set" if hit["entity"] == "credibleSet" else hit["entity"],
+        "entity": hit["entity"],
         "category": hit.get("category") or [],
         "score": round(score, 6),
         "description": hit.get("description"),
@@ -603,7 +620,7 @@ def choose_resolution_status(candidates: list[dict[str, Any]], entity_filter: st
 def resolve_direct_id(client: OpenTargetsClient, entity: str, term: str) -> list[dict[str, Any]]:
     spec = DIRECT_ID_QUERIES[entity]
     response = client.execute(spec.query, variables={"id": term})
-    record = response.get("data", {}).get(spec.field_name)
+    record = response_data(response, "ID lookup").get(spec.field_name)
     if not isinstance(record, dict):
         return []
     return [candidate_from_direct_hit(entity, record)]
@@ -612,21 +629,20 @@ def resolve_direct_id(client: OpenTargetsClient, entity: str, term: str) -> list
 def resolve_map_ids(client: OpenTargetsClient, term: str, entity_filter: str | None) -> list[dict[str, Any]]:
     variables: dict[str, Any] = {"terms": [term]}
     if entity_filter:
-        variables["entityNames"] = [normalize_entity(entity_filter)]
+        variables["entityNames"] = [entity_filter]
     response = client.execute(MAP_IDS_QUERY, variables=variables)
-    mappings = response.get("data", {}).get("mapIds", {}).get("mappings", [])
+    mappings = (response_data(response, "mapIds").get("mapIds") or {}).get("mappings") or []
     if not mappings:
         return []
-    hits = mappings[0].get("hits", [])
-    return [normalize_hit(hit, 1.0) for hit in hits]
+    return [normalize_hit(hit, 1.0) for hit in mappings[0].get("hits") or []]
 
 
 def resolve_search(client: OpenTargetsClient, term: str, entity_filter: str | None, limit: int) -> list[dict[str, Any]]:
     variables: dict[str, Any] = {"queryString": term, "page": {"index": 0, "size": limit}}
     if entity_filter:
-        variables["entityNames"] = [normalize_entity(entity_filter)]
+        variables["entityNames"] = [entity_filter]
     response = client.execute(SEARCH_QUERY, variables=variables)
-    hits = response.get("data", {}).get("search", {}).get("hits", [])
+    hits = (response_data(response, "search").get("search") or {}).get("hits") or []
     if not hits:
         return []
     top_score = float(hits[0]["score"]) if hits[0].get("score") else 1.0
@@ -650,8 +666,7 @@ def handle_meta(client: OpenTargetsClient, args: argparse.Namespace) -> dict[str
     data: dict[str, Any] = {
         "name": meta["name"],
         "product": meta["product"],
-        "data_prefix": meta["dataPrefix"],
-        "enable_data_release_prefix": meta["enableDataReleasePrefix"],
+        "data_namespace": meta["dataNamespace"],
         "api_version": versions["api_version"],
         "api_version_parts": api_version_parts,
         "data_version": versions["data_version"],
@@ -1010,11 +1025,16 @@ def handle_resolve(client: OpenTargetsClient, args: argparse.Namespace) -> dict[
         if args.entity and direct_entity != args.entity:
             candidates = []
 
-    if not candidates:
+    # Open Targets search covers every entity type except credible sets.
+    searchable = args.entity != "credible_set"
+    if not searchable:
+        resolution_method = "direct-id"
+
+    if not candidates and searchable:
         candidates = resolve_map_ids(client, args.term, args.entity)
         resolution_method = "mapIds"
 
-    if not candidates and args.search_fallback:
+    if not candidates and searchable and args.search_fallback:
         candidates = resolve_search(client, args.term, args.entity, args.limit)
         resolution_method = "search"
 

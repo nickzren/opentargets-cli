@@ -20,11 +20,10 @@ query Meta {
   meta {
     name
     product
-    dataPrefix
-    enableDataReleasePrefix
+    dataNamespace
     downloads
-    apiVersion { x y z suffix }
-    dataVersion { year month iteration }
+    apiVersion { year month revision }
+    dataVersion { year month revision }
   }
 }
 """.strip()
@@ -98,6 +97,21 @@ def compact_http_error_details(status_code: int, response: dict[str, Any] | None
     if response is not None:
         details["response"] = response
     return details
+
+
+def response_data(response: dict[str, Any], what: str) -> dict[str, Any]:
+    """Return the `data` object of a response, or raise with what Open Targets sent."""
+    data = response.get("data")
+    if not isinstance(data, dict):
+        errors = response.get("errors")
+        reason = errors[0].get("message") if isinstance(errors, list) and errors and isinstance(errors[0], dict) else None
+        raise CLIError(
+            "graphql",
+            f"Open Targets {what} query did not return data" + (f": {reason}" if reason else "."),
+            details={"response": response},
+            exit_code=5,
+        )
+    return data
 
 
 class OpenTargetsClient:
@@ -183,7 +197,7 @@ class OpenTargetsClient:
         if cached is not None:
             return cached
         response = self.execute(META_QUERY)
-        meta = response.get("data", {}).get("meta")
+        meta = response_data(response, "meta").get("meta")
         if not isinstance(meta, dict):
             raise CLIError(
                 "graphql",
@@ -199,14 +213,6 @@ class OpenTargetsClient:
         if cached is not None:
             return cached
         response = self.execute(INTROSPECTION_QUERY)
-        data = response.get("data")
-        if not isinstance(data, dict):
-            raise CLIError(
-                "graphql",
-                "Open Targets introspection query did not return data.",
-                details={"response": response},
-                exit_code=5,
-            )
-        schema = build_client_schema(data)
+        schema = build_client_schema(response_data(response, "introspection"))
         _cache_set(self.endpoint, "schema", schema)
         return schema

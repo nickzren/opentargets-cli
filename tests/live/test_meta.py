@@ -13,7 +13,7 @@ def test_meta_returns_release_provenance(cli):
     for key in (
         "name",
         "product",
-        "data_prefix",
+        "data_namespace",
         "api_version",
         "api_version_parts",
         "data_version",

@@ -2,7 +2,7 @@
   "status": "ok",
   "meta": {
     "tool": "ot",
-    "endpoint": "https://api.platform.opentargets.org/api/v4/graphql",
+    "endpoint": "https://api.platform.opentargets.org/graphql",
     "queried_at_utc": "2000-01-01T00:00:00Z",
     "template": "describe"
   },
@@ -69,7 +69,7 @@
       "Direct-ID detection is conservative and entity-aware.",
       "Resolution order is direct-id -> mapIds -> search.",
       "Deterministic winner rule: top score >= 0.95 and margin >= 0.2.",
-      "Canonical direct-ID patterns: target=^ENSG\\d{11}$, drug=^CHEMBL\\d+$, disease=^(?:EFO|MONDO|Orphanet|OTAR|HP)_[A-Za-z0-9:.+-]+$, variant=^(?:chr)?(?:[1-9]|1\\d|2[0-2]|X|Y|MT|M)_\\d+_[ACGT]+_[ACGT]+$, study=^GCST\\d+$"
+      "Canonical direct-ID patterns: target=^ENSG\\d{11}$, drug=^CHEMBL\\d+$, disease=^(?:EFO|MONDO|Orphanet|OTAR|HP)_[A-Za-z0-9:.+-]+$, variant=^(?:chr)?(?:[1-9]|1\\d|2[0-2]|X|Y|MT|M)_\\d+_[ACGT]+_[ACGT]+$, study=^GCST\\d+$, credible_set=^[0-9a-f]{32}$"
     ]
   }
 }

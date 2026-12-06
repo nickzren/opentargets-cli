@@ -51,7 +51,7 @@ ot resolve "trastuzumab" --entity drug --limit 5
 
 ```bash
 ot schema --category targets --category associations
-ot type AssociatedDisease
+ot type DiseaseAssociation
 ```
 
 5. Execute read-only GraphQL with `ot gql`.
@@ -66,8 +66,9 @@ ot gql --query-file query.graphql --variables-list vars.ndjson --key-field ensem
 
 ## Query Rules
 
-- For association sorting, use `orderByScore: "score"`.
-- `orderByScore` takes a field name, not a direction. Do not use `orderByScore: "desc"`.
+- Lists are paged: pass `page: {index: 0, size: N}` and read `{count, rows}`; `count` is the total.
+- Associations come back sorted by score, highest first. To state the sort, use `sort: {key: "score", direction: DESCENDING}`. `orderByScore` no longer exists.
+- `datasourceIds` takes `Datasource` enum values; declare a variable for it as `[Datasource!]`.
 - When `ot resolve` returns `ambiguous`, show candidates with `id`, `name`, and `description`, then ask the user to choose.
 - For evidence questions about genetics, causality, or human evidence, prefer focused `datasourceIds` and exclude `europepmc` unless the user asks for literature.
 - Keep result limits small and state any limit, filter, or sort used.
