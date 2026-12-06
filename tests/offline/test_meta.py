@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from opentargets_cli import cli as cli_module
 from opentargets_cli.cli import version_string
+from tests.conftest import StubClient
 
 
 def test_versions_join_year_month_and_revision():
@@ -10,9 +12,17 @@ def test_versions_join_year_month_and_revision():
     assert version_string({"year": "26", "month": "12", "revision": "1"}) == "26.12.1"
 
 
-def test_meta_reports_the_release(offline_cli, cli):
-    exit_code, envelope = cli(["meta", "--no-downloads"])
+def test_meta_reports_the_release_and_fetches_downloads_only_on_request(monkeypatch, offline_cli, cli):
+    fetched = []
 
+    class Client(StubClient):
+        def fetch_downloads(self) -> str:
+            fetched.append(True)
+            return "stubbed-downloads"
+
+    monkeypatch.setattr(cli_module, "OpenTargetsClient", Client)
+
+    exit_code, envelope = cli(["meta", "--no-downloads"])
     assert exit_code == 0
     assert envelope["meta"]["api_version"] == "99.99.0"
     assert envelope["meta"]["data_version"] == "9999.99"
@@ -25,3 +35,9 @@ def test_meta_reports_the_release(offline_cli, cli):
         "data_version": "9999.99",
         "data_version_parts": {"year": "9999", "month": "99", "revision": ""},
     }
+    assert fetched == []
+
+    exit_code, envelope = cli(["meta"])
+    assert exit_code == 0
+    assert envelope["data"]["downloads"] == "stubbed-downloads"
+    assert fetched == [True]

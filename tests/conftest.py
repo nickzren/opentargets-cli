@@ -17,7 +17,6 @@ STUB_META = {
     "name": "Open Targets platform API 99.99.0",
     "product": "PLATFORM",
     "dataNamespace": "stub-namespace",
-    "downloads": "stubbed-downloads",
     "apiVersion": {"year": "99", "month": "99", "revision": "0"},
     "dataVersion": {"year": "9999", "month": "99", "revision": ""},
 }
@@ -35,6 +34,9 @@ class StubClient:
 
     def fetch_meta(self) -> dict[str, Any]:
         return dict(STUB_META)
+
+    def fetch_downloads(self) -> str:
+        return "stubbed-downloads"
 
     def fetch_schema(self) -> Any:
         raise AssertionError("Offline tests must not call fetch_schema")

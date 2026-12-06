@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import json
 import socket
 import time
@@ -21,9 +22,17 @@ query Meta {
     name
     product
     dataNamespace
-    downloads
     apiVersion { year month revision }
     dataVersion { year month revision }
+  }
+}
+""".strip()
+
+# About 430 KB, so it is fetched only when asked for, not with every command's provenance.
+DOWNLOADS_QUERY = """
+query Downloads {
+  meta {
+    downloads
   }
 }
 """.strip()
@@ -183,6 +192,16 @@ class OpenTargetsClient:
                 ) from exc
             except socket.timeout as exc:
                 raise CLIError("timeout", "Open Targets request timed out.", exit_code=4) from exc
+            except (http.client.IncompleteRead, ConnectionError) as exc:
+                # The connection dropped while the body was being read.
+                if attempt == 0:
+                    continue
+                raise CLIError(
+                    "network",
+                    "Open Targets response was cut off.",
+                    details={"reason": str(exc)},
+                    exit_code=3,
+                ) from exc
             except json.JSONDecodeError as exc:
                 raise CLIError(
                     "malformed_response",
@@ -207,6 +226,10 @@ class OpenTargetsClient:
             )
         _cache_set(self.endpoint, "meta", meta)
         return meta
+
+    def fetch_downloads(self) -> str | None:
+        response = self.execute(DOWNLOADS_QUERY)
+        return (response_data(response, "downloads").get("meta") or {}).get("downloads")
 
     def fetch_schema(self) -> GraphQLSchema:
         cached = _cache_get(self.endpoint, "schema")
