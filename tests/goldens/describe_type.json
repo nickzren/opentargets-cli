@@ -18,7 +18,7 @@
   "warnings": [],
   "data": {
     "command": "type",
-    "summary": "Inspect one GraphQL type, optionally with dependencies",
+    "summary": "Inspect one GraphQL type, optionally with the types it references",
     "syntax": "ot type <graphql_type> [--with-dependencies] [--schema-format sdl|json]",
     "arguments": [
       {
@@ -33,7 +33,7 @@
       {
         "name": "--with-dependencies",
         "type": "boolean",
-        "description": "Include the recursive dependency closure of the requested type",
+        "description": "Also include the types the requested type references directly (one level)",
         "required": false,
         "default": false,
         "enum": null,

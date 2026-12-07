@@ -225,11 +225,15 @@ COMMAND_SPECS: dict[str, CommandSpec] = {
             "ot schema --list-categories",
             "ot schema --category targets --category associations",
         ),
-        notes=("Category slices are generated from a pinned root-field and seed-type registry.",),
+        notes=(
+            "Category slices are generated from a pinned root-field and seed-type registry.",
+            "A slice holds those entry points and seed types plus the types they reference directly; "
+            "inspect any other type with `ot type <Name>`.",
+        ),
     ),
     "type": CommandSpec(
         name="type",
-        summary="Inspect one GraphQL type, optionally with dependencies",
+        summary="Inspect one GraphQL type, optionally with the types it references",
         syntax="ot type <graphql_type> [--with-dependencies] [--schema-format sdl|json]",
         status_values=("ok", "not_found", "error"),
         arguments=(
@@ -242,7 +246,7 @@ COMMAND_SPECS: dict[str, CommandSpec] = {
             ArgumentSpec(
                 name="--with-dependencies",
                 type="boolean",
-                description="Include the recursive dependency closure of the requested type",
+                description="Also include the types the requested type references directly (one level)",
                 required=False,
                 default=False,
             ),

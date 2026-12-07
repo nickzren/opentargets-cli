@@ -18,8 +18,11 @@ def test_type_with_dependencies_contains_referenced_types(cli):
     exit_code, envelope = cli(["type", "DiseaseAssociation", "--with-dependencies"])
     assert exit_code == 0
     schema_text = envelope["data"]["schema_text"]
-    assert "type DiseaseAssociation" in schema_text
-    assert "type Disease" in schema_text
+    assert "type DiseaseAssociation {" in schema_text
+    assert "type Disease {" in schema_text
+    assert "type Score {" in schema_text
+    # Two steps away (DiseaseAssociation -> Disease -> DiseaseSynonym), so left out.
+    assert "type DiseaseSynonym {" not in schema_text
 
 
 def test_type_unknown_returns_not_found(cli):

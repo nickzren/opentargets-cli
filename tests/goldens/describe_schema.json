@@ -80,7 +80,8 @@
       "ot schema --category targets --category associations"
     ],
     "notes": [
-      "Category slices are generated from a pinned root-field and seed-type registry."
+      "Category slices are generated from a pinned root-field and seed-type registry.",
+      "A slice holds those entry points and seed types plus the types they reference directly; inspect any other type with `ot type <Name>`."
     ]
   }
 }
