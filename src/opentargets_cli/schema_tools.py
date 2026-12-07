@@ -111,15 +111,14 @@ def render_sdl(schema: GraphQLSchema, type_names: set[str], *, query_fields: set
     return "\n\n".join(part for part in parts if part)
 
 
-def serialize_argument(argument: Any) -> dict[str, Any]:
-    return {"name": argument.name, "type": format_type_ref(argument.type)}
-
-
 def serialize_field(name: str, field: Any) -> dict[str, Any]:
     return {
         "name": name,
         "type": format_type_ref(field.type),
-        "arguments": [serialize_argument(argument) for argument in field.args.values()],
+        "arguments": [
+            {"name": argument_name, "type": format_type_ref(argument.type)}
+            for argument_name, argument in field.args.items()
+        ],
     }
 
 
