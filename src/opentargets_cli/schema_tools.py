@@ -20,6 +20,10 @@ from graphql import (
 from opentargets_cli.config import CATEGORY_SPECS
 
 BUILTIN_SCALARS = {"String", "Int", "Float", "Boolean", "ID"}
+CATEGORY_SLICE_NOTE = (
+    "The categories' entry points and seed types plus the types they reference directly; "
+    "inspect any other type with `ot type <Name>`"
+)
 
 
 def format_type_ref(graphql_type: Any) -> str:
@@ -56,19 +60,15 @@ def referenced_type_names(graphql_type: GraphQLNamedType) -> set[str]:
     return {name for name in referenced if is_renderable_type_name(name)}
 
 
-def get_reachable_types(schema: GraphQLSchema, seed_types: set[str]) -> set[str]:
-    pending = [name for name in seed_types if is_renderable_type_name(name)]
-    seen: set[str] = set()
-    while pending:
-        current = pending.pop()
-        if current in seen:
-            continue
-        graphql_type = schema.get_type(current)
-        if graphql_type is None or not is_renderable_type_name(current):
-            continue
-        seen.add(current)
-        pending.extend(sorted(referenced_type_names(graphql_type) - seen))
-    return seen
+def with_direct_references(schema: GraphQLSchema, type_names: set[str]) -> set[str]:
+    """Return the named types plus the types they reference directly.
+
+    One level only: the full closure of almost any Open Targets type is most of the schema.
+    """
+    selected = {name for name in type_names if is_renderable_type_name(name) and schema.get_type(name) is not None}
+    for name in sorted(selected):
+        selected |= referenced_type_names(schema.get_type(name))
+    return selected
 
 
 def field_seed_types(schema: GraphQLSchema, field_names: set[str]) -> set[str]:
@@ -163,22 +163,22 @@ def build_category_slice(schema: GraphQLSchema, categories: list[str], schema_fo
         root_fields.update(spec.root_fields)
         seed_types.update(spec.seed_types)
     seed_types.update(field_seed_types(schema, root_fields))
-    reachable_types = get_reachable_types(schema, seed_types)
+    slice_types = with_direct_references(schema, seed_types)
     if schema_format == "sdl":
         return {
             "schema_format": "sdl",
             "requested_categories": categories,
-            "schema_text": render_sdl(schema, reachable_types, query_fields=root_fields),
-            "notes": ["Focused schema subset for the requested categories"],
+            "schema_text": render_sdl(schema, slice_types, query_fields=root_fields),
+            "notes": [CATEGORY_SLICE_NOTE],
         }
     return {
         "schema_format": "json",
         "requested_categories": categories,
         "schema_json": {
             "query_fields": serialize_query_fields(schema, root_fields),
-            "types": serialize_types(schema, reachable_types),
+            "types": serialize_types(schema, slice_types),
         },
-        "notes": ["Focused schema subset for the requested categories"],
+        "notes": [CATEGORY_SLICE_NOTE],
     }
 
 
@@ -199,7 +199,7 @@ def build_full_schema(schema: GraphQLSchema, schema_format: str) -> dict[str, An
 def build_type_view(schema: GraphQLSchema, requested_type: str, with_dependencies: bool, schema_format: str) -> dict[str, Any]:
     selected_types = {requested_type}
     if with_dependencies:
-        selected_types = get_reachable_types(schema, {requested_type})
+        selected_types = with_direct_references(schema, selected_types)
     if schema_format == "sdl":
         return {
             "requested_type": requested_type,

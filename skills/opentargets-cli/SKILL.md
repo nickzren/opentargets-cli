@@ -1,6 +1,6 @@
 ---
 name: opentargets-cli
-version: 0.2.0
+version: 0.3.0
 description: Use for read-only Open Targets Platform questions when the local `ot` CLI is available - ID resolution, schema inspection, and custom GraphQL queries. Not for write operations or non-Open-Targets tasks.
 ---
 
@@ -69,9 +69,9 @@ ot type Target --with-dependencies
 Guidance:
 
 - The pinned schema categories are `targets`, `diseases`, `drugs`, `variants`, `studies`, `credible_sets`, `associations`, `evidence`, and `meta`.
-- Start with `ot schema --category ...` when you know the relevant domain.
-- Use `ot type <Name>` when one type is the main question.
-- Use `--with-dependencies` sparingly.
+- Start with `ot schema --category ...` when you know the relevant domain. A category returns its entry points and seed types plus the types they reference directly, not everything reachable from them.
+- Use `ot type <Name>` when one type is the main question, or to follow a type that a slice names but does not define (for example the row type of a `...Page`).
+- `--with-dependencies` adds the types that type references directly, one level only.
 - Avoid `ot schema --full` unless you are truly blocked without it.
 
 ### 6. Write GraphQL and execute it with `ot gql`

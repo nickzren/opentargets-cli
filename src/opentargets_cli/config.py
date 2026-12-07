@@ -64,7 +64,15 @@ CATEGORY_SPECS: dict[str, CategorySpec] = {
         name="associations",
         summary="Association result types and association entry points",
         root_fields=("target", "disease"),
-        seed_types=("Target", "Disease", "DiseaseAssociationPage", "TargetAssociationPage"),
+        seed_types=(
+            "Target",
+            "Disease",
+            "DiseaseAssociationPage",
+            "TargetAssociationPage",
+            "DiseaseAssociation",
+            "TargetAssociation",
+            "AssociationSort",
+        ),
     ),
     "evidence": CategorySpec(
         name="evidence",

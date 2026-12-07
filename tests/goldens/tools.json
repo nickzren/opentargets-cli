@@ -82,7 +82,7 @@
       },
       {
         "name": "type",
-        "summary": "Inspect one GraphQL type, optionally with dependencies",
+        "summary": "Inspect one GraphQL type, optionally with the types it references",
         "status_values": [
           "ok",
           "not_found",

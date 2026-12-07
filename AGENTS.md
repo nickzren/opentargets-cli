@@ -54,6 +54,8 @@ ot schema --category targets --category associations
 ot type DiseaseAssociation
 ```
 
+A category slice holds its entry points and seed types plus the types they reference directly. Look up any other type it names with `ot type <Name>`.
+
 5. Execute read-only GraphQL with `ot gql`.
 
 Never run mutations or subscriptions. The CLI rejects them, but do not attempt them.
